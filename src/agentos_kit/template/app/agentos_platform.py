@@ -8,6 +8,9 @@ Vendored from agentos-kit — copy updates from the kit rather than editing in p
 The guard rejects every request that didn't come through the platform:
   /platform/*         needs `Authorization: Bearer $AGENTOS_TOKEN` (the platform itself)
   /connect/<scope>/*  needs a connection token granted to the calling app for <scope>
+  /public/*           passes through with identity headers removed: the internet may reach these (only if the
+                      manifest declares them under `public:` and the owner approves the app) — the app MUST
+                      authenticate every such request itself. `public_url()` gives the app's public base URL.
   everything else     needs the `X-AgentOS-Proxy-Token` header the platform's proxy adds
 Only then is `X-AgentOS-User` trustworthy.
 
@@ -227,6 +230,16 @@ def connection(app_id: str) -> tuple[str, str] | None:
     return (url, token) if url and token else None
 
 
+def public_url() -> str | None:
+    """The app's public base URL, e.g. https://<public host>/<app id> — set only when the owner approved public
+    access and the manifest declares `public:` paths. A public request to `<public_url>/x` arrives as `/public/x`."""
+    return os.environ.get("AGENTOS_PUBLIC_URL") or None
+
+
+PUBLIC_PREFIX = "/public/"
+_IDENTITY_HEADERS = {PROXY_HEADER, b"x-agentos-user", b"x-agentos-upstream"}
+
+
 class _Guard:
     """ASGI middleware: reject anything that didn't come from the platform (see module docstring)."""
 
@@ -241,6 +254,12 @@ class _Guard:
 
         if path == "/platform" or path.startswith("/platform/"):
             return await self.app(scope, receive, send)  # the router checks the platform token
+
+        if path.startswith(PUBLIC_PREFIX):
+            # Possibly from the internet: never let identity headers through; the app authenticates the request.
+            scope["headers"] = [(k, v) for k, v in scope.get("headers", []) if k.lower() not in _IDENTITY_HEADERS]
+            scope.setdefault("state", {})["agentos_public"] = True
+            return await self.app(scope, receive, send)
 
         if path.startswith("/connect/"):
             grant_scope = path.split("/")[2]

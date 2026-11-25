@@ -243,6 +243,28 @@
           }
         }
       }
+    },
+    "public": {
+      "type": "array",
+      "description": "Paths the internet may reach (via the AgentOS public gateway, once the owner approves the app in apps.yaml). Each is a prefix under /public/ that the app authenticates itself (\u00a79).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "description"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^/public/[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*/?$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
     }
   }
 }

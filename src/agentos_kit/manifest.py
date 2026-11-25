@@ -83,6 +83,14 @@ def validate(data: Any) -> list[str]:
     for dup in sorted({x for x in labels if labels.count(x) > 1}):
         errors.append(f"nav: duplicate label {dup!r}")
 
+    public = [x["path"] for x in data.get("public", [])]
+    for p in public:
+        if any(seg in (".", "..") for seg in p.split("/")):
+            errors.append(f"public: {p!r} must not contain '.' or '..' segments")
+    for dup in sorted({p for p in public if public.count(p) > 1}):
+        errors.append(f"public: duplicate path {dup!r}")
+    if public and data.get("network") != "internet":
+        errors.append("public: needs network: internet (the gateway reaches the app over the egress network)")
     provided = [x["id"] for x in data.get("provides", [])]
     for dup in sorted({x for x in provided if provided.count(x) > 1}):
         errors.append(f"provides: duplicate id {dup!r}")
@@ -103,7 +111,7 @@ def with_defaults(data: dict[str, Any]) -> dict[str, Any]:
     out.setdefault("port", 8080)
     out.setdefault("ui", True)
     out.setdefault("memory", "512m")
-    for key in ("nav", "jobs", "secrets", "shared", "egress", "provides", "uses"):
+    for key in ("nav", "jobs", "secrets", "shared", "egress", "provides", "uses", "public"):
         out.setdefault(key, [])
     for job in out["jobs"]:
         job.setdefault("catch_up", "skip")

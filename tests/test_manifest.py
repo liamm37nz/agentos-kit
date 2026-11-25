@@ -98,3 +98,13 @@ def test_group_is_optional_and_kept():
     assert mf.validate(variant(group="Personal")) == []
     assert mf.validate(variant(group="R&D team")) == []
     assert mf.validate(variant(group="Snowfox / LMAC")) == []
+
+
+def test_public_paths():
+    assert mf.validate(variant(public=[{"path": "/public/mcp", "description": "MCP"}])) == []
+    assert mf.with_defaults(VALID)["public"] == []
+    assert mf.validate(variant(public=[{"path": "/mcp", "description": "x"}]))  # must be under /public/
+    assert mf.validate(variant(public=[{"path": "/public/../x", "description": "x"}]))
+    dup = [{"path": "/public/a", "description": "x"}] * 2
+    assert any("duplicate" in e for e in mf.validate(variant(public=dup)))
+    assert any("network" in e for e in mf.validate(variant(network="none", egress=None, public=[{"path": "/public/a", "description": "x"}])))

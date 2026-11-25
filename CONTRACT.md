@@ -77,6 +77,10 @@ provides:                    # optional; APIs other apps may be granted (§6)
   - id: returns
     description: Read prepared GST returns
 
+public:                      # optional; paths the internet may reach (§9) — needs the owner's approval
+  - path: /public/mcp
+    description: MCP endpoint for the owner's AI assistants (OAuth bearer tokens)
+
 uses:                        # optional; connections this app needs (§6)
   - app: bank-sync
     scope: transactions
@@ -208,3 +212,21 @@ Rules for coding agents:
 The app's workflow calls `liamm37nz/agentos-kit/.github/workflows/build.yml`. On every push and pull request it runs `agentos check`, the tests, builds the image, starts it without secrets, and runs `agentos check --live` against it. On push to `main` it publishes `ghcr.io/<owner>/<repo>:main` and `:<git-sha>`.
 
 The platform deploys new `:main` images automatically, health-gated with automatic rollback.
+
+---
+
+## 9. Public endpoints
+
+AgentOS is private by default: everything sits behind the tailnet and the owner's login. An app may ask for a few
+paths to be reachable from the internet — e.g. an MCP server that an AI assistant's cloud calls.
+
+- Declare them in `public:` (prefixes under `/public/`). Nothing is public until the owner also sets `public: true`
+  on the app in the platform's `apps.yaml`.
+- The AgentOS public gateway (its own host name, e.g. `https://public.<tailnet>.ts.net`) maps
+  `https://<public host>/<app id>/<rest>` → the app's `/public/<rest>`, and the well-known OAuth documents
+  `/.well-known/<name>/<app id>[/<rest>]` → `/public/.well-known/<name>[/<rest>]`. Anything not declared is a 404.
+- The platform sets `AGENTOS_PUBLIC_URL` (`https://<public host>/<app id>`); helper `public_url()`.
+- Public requests carry no AgentOS identity: the guard strips `X-AgentOS-*` headers on `/public/*`. **The app
+  must authenticate every public request itself** (e.g. OAuth 2.1 bearer tokens), rate-limit it, and never expose
+  UI, `/platform` or `/connect` there. Any page a person must use (sign-in, consent) stays under the base path,
+  behind the AgentOS login.

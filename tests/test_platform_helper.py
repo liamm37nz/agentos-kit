@@ -100,3 +100,27 @@ def test_theme():
     assert ap.theme(req("agentos-theme=system")) == ""
     assert ap.theme(req('agentos-theme="><script>')) == ""
     assert ap.theme(req("")) == ""
+
+
+def test_public_paths_pass_without_identity():
+    platform = ap.Platform(health=lambda: {"status": "ok"}, status=lambda: {"summary": "", "attention": False, "facts": []},
+                           token="app-token", clients="{}")
+    app = FastAPI()
+    platform.install(app)
+
+    @app.get("/public/mcp")
+    def mcp(request: Request):
+        return {"user": request.headers.get("x-agentos-user"), "proxy": request.headers.get("x-agentos-proxy-token"),
+                "public": request.state.agentos_public}
+
+    c = TestClient(app)
+    r = c.get("/public/mcp", headers={"X-AgentOS-User": "liam", "X-AgentOS-Proxy-Token": "app-token"})
+    assert r.status_code == 200 and r.json() == {"user": None, "proxy": None, "public": True}
+    assert c.get("/publicity").status_code == 401  # only the /public/ prefix
+    assert c.get("/apps/x/").status_code == 401
+
+
+def test_public_url(monkeypatch):
+    assert ap.public_url() is None
+    monkeypatch.setenv("AGENTOS_PUBLIC_URL", "https://public.example.ts.net/finance")
+    assert ap.public_url() == "https://public.example.ts.net/finance"
