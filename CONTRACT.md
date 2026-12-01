@@ -209,9 +209,11 @@ Rules for coding agents:
 
 ## 8. Build and deploy
 
-The app's workflow calls `liamm37nz/agentos-kit/.github/workflows/build.yml`. On every push and pull request it runs `agentos check`, the tests, builds the image, starts it without secrets, and runs `agentos check --live` against it. On push to `main` it publishes `ghcr.io/<owner>/<repo>:main` and `:<git-sha>`.
+The app's workflow calls `liamm37nz/agentos-kit/.github/workflows/build.yml`. On every push and pull request it first runs a security scan (gitleaks over the whole git history, Semgrep at ERROR severity; the build fails on any finding), then `agentos check`, the tests, builds the image, starts it without secrets, and runs `agentos check --live` against it. On push to `main` it publishes `ghcr.io/<owner>/<repo>:main` and `:<git-sha>`.
 
 The platform deploys new `:main` images automatically, health-gated with automatic rollback.
+
+Scan false positives: for gitleaks, add a narrow allowlist to `.gitleaks.toml` at the repo root (match the flagged text, never whole folders). For Semgrep, put `# nosemgrep: <rule-id>` with the reason on the line before. Never commit a real secret and allowlist it: rotate it and remove it from history.
 
 ---
 

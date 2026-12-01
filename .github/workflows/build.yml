@@ -23,15 +23,22 @@ jobs:
       packages: write
     env:
       CI_TOKEN: ci-${{ github.run_id }}
+      KIT_REF: ${{ inputs.kit-ref }}
+      TEST_COMMAND: ${{ inputs.test-command }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # the secret scan covers the whole history
+
+      - name: Security scan (gitleaks + Semgrep)
+        uses: liamm37nz/agentos-kit/.github/actions/security-scan@main
 
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ inputs.python-version }}
 
       - name: Install agentos-kit
-        run: pip install "agentos-kit @ git+https://github.com/liamm37nz/agentos-kit@${{ inputs.kit-ref }}"
+        run: pip install "agentos-kit @ git+https://github.com/liamm37nz/agentos-kit@${KIT_REF}"
 
       - name: Check repo against the contract
         run: agentos check .
@@ -40,7 +47,7 @@ jobs:
         run: |
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
-          ${{ inputs.test-command }}
+          bash -c "$TEST_COMMAND"   # from the app's own workflow file
 
       - name: Build image
         run: |

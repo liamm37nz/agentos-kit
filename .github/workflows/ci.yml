@@ -14,6 +14,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Security scan (gitleaks + Semgrep)
+        uses: ./.github/actions/security-scan
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"

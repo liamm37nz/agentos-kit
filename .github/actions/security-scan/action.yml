@@ -1,0 +1,44 @@
+# Security scan for AgentOS repos (CONTRACT.md §8): secrets in the whole git history (gitleaks) and
+# high-severity static-analysis findings (Semgrep). Fails the build on any finding.
+#
+# False positives: for gitleaks add a narrow allowlist in .gitleaks.toml at the repo root (match the flagged text,
+# not whole folders); for Semgrep add `# nosemgrep: <rule-id>` with the reason on the line before.
+name: AgentOS security scan
+description: gitleaks (full history) and Semgrep (ERROR severity)
+
+inputs:
+  semgrep-config:
+    description: Semgrep rule set(s), space-separated
+    default: p/default
+
+runs:
+  using: composite
+  steps:
+    - name: Secret scan (gitleaks, full history)
+      shell: bash
+      env:
+        GITLEAKS_VERSION: 8.30.1
+        GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      run: |
+        if [ "$(git rev-parse --is-shallow-repository)" = true ]; then git fetch --quiet --unshallow; fi
+        curl -fsSL -o "$RUNNER_TEMP/gitleaks.tgz" \
+          "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+        echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c --quiet -
+        tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+        config=(); if [ -f .gitleaks.toml ]; then config=(--config .gitleaks.toml); fi
+        "$RUNNER_TEMP/gitleaks" git . "${config[@]}" --no-banner --redact --verbose --exit-code 1
+
+    - name: Static analysis (Semgrep, ERROR severity)
+      shell: bash
+      env:
+        SEMGREP_VERSION: 1.187.0
+        SEMGREP_CONFIG: ${{ inputs.semgrep-config }}
+      run: |
+        python3 -m venv "$RUNNER_TEMP/semgrep"
+        "$RUNNER_TEMP/semgrep/bin/pip" install --quiet "semgrep==${SEMGREP_VERSION}"
+        configs=(); for c in $SEMGREP_CONFIG; do configs+=(--config "$c"); done
+        # Excluded: raw-SQL (flags every formatted SQL string, including allowlisted column names with bound
+        # values; review SQL in code review instead) and Python 3.7 compatibility (the kit needs 3.10+).
+        "$RUNNER_TEMP/semgrep/bin/semgrep" scan "${configs[@]}" --severity ERROR --error --metrics off \
+          --exclude-rule python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query \
+          --exclude-rule python.lang.compatibility.python37.python37-compatibility-importlib2
