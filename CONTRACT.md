@@ -68,8 +68,8 @@ shared:                      # optional; platform-managed host folders, read-onl
   - path: obsidian
     mount: /vault
 
-egress:                      # required when network is internet
-  - host: api.anthropic.com
+egress:                      # required when network is internet; ENFORCED: only these hosts are reachable
+  - host: api.anthropic.com  # exact name, or *.example.com for its subdomains
     purpose: Classify transactions
     data: merchant name, amount, date — no account numbers or names
 
